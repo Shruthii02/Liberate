@@ -37,6 +37,8 @@ import {
   fetchAvailableListings,
   fetchReceiverProfile,
 } from '../store/receiverSlice'
+import { fetchLeaderboard } from '../store/rewardsSlice'
+import MonthlyLeaderboard from '../components/rewards/MonthlyLeaderboard'
 import { IMAGES } from '../constants/images'
 
 function ReceiverHomePage() {
@@ -53,6 +55,7 @@ function ReceiverHomePage() {
     error,
     successMessage,
   } = useSelector((state) => state.receiver)
+  const { leaderboard, leaderboardLoading } = useSelector((state) => state.rewards)
   const [tab, setTab] = useState(0)
 
   const profileComplete = Boolean(profile?.is_complete)
@@ -62,6 +65,7 @@ function ReceiverHomePage() {
     dispatch(fetchNotifications())
     dispatch(fetchUnreadCount())
     dispatch(fetchReceiverProfile())
+    dispatch(fetchLeaderboard())
   }, [dispatch])
 
   const handleLogout = () => {
@@ -74,6 +78,10 @@ function ReceiverHomePage() {
 
   const scrollToDashboard = () => {
     document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const scrollToRanking = () => {
+    document.getElementById('rewards-leaderboard')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   const handleTabChange = (_, value) => {
@@ -108,8 +116,11 @@ function ReceiverHomePage() {
           <Button color="inherit" onClick={scrollToAbout} sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' } }}>
             About
           </Button>
-          <Button color="inherit" onClick={scrollToDashboard} sx={{ mr: 2, display: { xs: 'none', sm: 'inline-flex' } }}>
+          <Button color="inherit" onClick={scrollToDashboard} sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' } }}>
             Events
+          </Button>
+          <Button color="inherit" onClick={scrollToRanking} sx={{ mr: 2, display: { xs: 'none', md: 'inline-flex' } }}>
+            Rankings
           </Button>
           <IconButton color="inherit" onClick={handleBadgeClick} sx={{ mr: 1 }} aria-label="Notifications">
             <Badge badgeContent={unreadCount} color="error">
@@ -259,6 +270,18 @@ function ReceiverHomePage() {
               {tab === 2 && <ReceiverProfileForm />}
             </Box>
           </Paper>
+        </Container>
+      </Box>
+
+      <Box component="section" sx={{ py: { xs: 5, md: 7 }, bgcolor: 'background.paper' }}>
+        <Container maxWidth="lg">
+          <Typography variant="h4" fontWeight={800} gutterBottom>
+            Monthly Top Food Savers
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            See which donors are leading the community in reducing food waste this month.
+          </Typography>
+          <MonthlyLeaderboard leaderboard={leaderboard} loading={leaderboardLoading} />
         </Container>
       </Box>
 

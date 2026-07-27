@@ -3,6 +3,7 @@ import authReducer from './authSlice'
 import foodReducer from './foodSlice'
 import notificationReducer from './notificationSlice'
 import receiverReducer from './receiverSlice'
+import rewardsReducer from './rewardsSlice'
 
 const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ const store = configureStore({
     food: foodReducer,
     notifications: notificationReducer,
     receiver: receiverReducer,
+    rewards: rewardsReducer,
   },
 })
 

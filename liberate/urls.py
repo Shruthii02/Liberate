@@ -8,6 +8,7 @@ urlpatterns = [
     path('api/auth/', include('accounts.urls')),
     path('api/food/', include('food.urls')),
     path('api/notifications/', include('notifications.urls')),
+    path('api/rewards/', include('rewards.urls')),
 ]
 
 if settings.DEBUG:

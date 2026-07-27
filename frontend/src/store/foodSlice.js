@@ -85,7 +85,7 @@ const foodSlice = createSlice({
       })
       .addCase(createListing.fulfilled, (state, action) => {
         state.creating = false
-        state.successMessage = 'Food listing created successfully.'
+        state.successMessage = 'Food listing created successfully. +1 reward coin earned!'
         state.listings = [action.payload, ...state.listings]
       })
       .addCase(createListing.rejected, (state, action) => {

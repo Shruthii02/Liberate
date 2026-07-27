@@ -6,6 +6,7 @@ import {
   Avatar,
   Box,
   Button,
+  Chip,
   Container,
   Divider,
   Paper,
@@ -18,31 +19,57 @@ import {
 import RestaurantIcon from '@mui/icons-material/Restaurant'
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 import ListAltIcon from '@mui/icons-material/ListAlt'
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 import DonorHero from '../components/donor/DonorHero'
 import DonorStats from '../components/donor/DonorStats'
 import DonorAboutSection from '../components/donor/DonorAboutSection'
 import FoodListingForm from '../components/donor/FoodListingForm'
 import MyListingsTable from '../components/donor/MyListingsTable'
+import RewardsSummaryCard from '../components/rewards/RewardsSummaryCard'
+import MonthlyLeaderboard from '../components/rewards/MonthlyLeaderboard'
+import CertificateDialog from '../components/rewards/CertificateDialog'
+import PlatinumPosterCard from '../components/rewards/PlatinumPosterCard'
 import { logoutUser } from '../store/authSlice'
 import { clearFoodMessages, fetchMyListings } from '../store/foodSlice'
+import {
+  fetchLeaderboard,
+  fetchMyRewards,
+  fetchPlatinumPoster,
+} from '../store/rewardsSlice'
 import { IMAGES } from '../constants/images'
+import { getBadgeMeta } from '../components/rewards/badgeUtils'
 
 function DonorHomePage() {
   const dispatch = useDispatch()
   const { user } = useSelector((state) => state.auth)
   const { listings, loading, error, successMessage } = useSelector((state) => state.food)
+  const {
+    summary,
+    leaderboard,
+    poster,
+    loading: rewardsLoading,
+    leaderboardLoading,
+    posterLoading,
+  } = useSelector((state) => state.rewards)
   const [tab, setTab] = useState(0)
+  const [certOpen, setCertOpen] = useState(false)
 
   useEffect(() => {
     dispatch(fetchMyListings())
+    dispatch(fetchMyRewards())
+    dispatch(fetchLeaderboard())
+    dispatch(fetchPlatinumPoster())
   }, [dispatch])
 
   useEffect(() => {
     if (successMessage) {
       setTab(1)
+      dispatch(fetchMyRewards())
+      dispatch(fetchLeaderboard())
+      dispatch(fetchPlatinumPoster())
       document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [successMessage])
+  }, [successMessage, dispatch])
 
   const handleLogout = () => {
     dispatch(logoutUser())
@@ -56,6 +83,10 @@ function DonorHomePage() {
     document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' })
   }
 
+  const scrollToRewards = () => {
+    document.getElementById('rewards')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const handleTabChange = (_, value) => {
     dispatch(clearFoodMessages())
     setTab(value)
@@ -63,6 +94,8 @@ function DonorHomePage() {
       dispatch(fetchMyListings())
     }
   }
+
+  const badgeMeta = getBadgeMeta(summary?.badge)
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
@@ -75,16 +108,26 @@ function DonorHomePage() {
           <Button color="inherit" onClick={scrollToAbout} sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' } }}>
             About
           </Button>
-          <Button color="inherit" onClick={scrollToDashboard} sx={{ mr: 2, display: { xs: 'none', sm: 'inline-flex' } }}>
+          <Button color="inherit" onClick={scrollToDashboard} sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' } }}>
             Events
+          </Button>
+          <Button color="inherit" onClick={scrollToRewards} sx={{ mr: 2, display: { xs: 'none', md: 'inline-flex' } }}>
+            Rewards
           </Button>
           <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mr: 2 }}>
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main', fontSize: 14 }}>
               {user?.username?.charAt(0)?.toUpperCase() || 'D'}
             </Avatar>
-            <Typography variant="body2" sx={{ display: { xs: 'none', md: 'block' } }}>
-              {user?.username}
-            </Typography>
+            <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+              <Typography variant="body2">{user?.username}</Typography>
+              {summary?.badge && (
+                <Chip
+                  size="small"
+                  label={badgeMeta.label}
+                  sx={{ height: 18, fontSize: '0.65rem', bgcolor: badgeMeta.bg, color: badgeMeta.color }}
+                />
+              )}
+            </Box>
           </Stack>
           <Button variant="outlined" color="inherit" onClick={handleLogout} size="small">
             Logout
@@ -92,19 +135,16 @@ function DonorHomePage() {
         </Toolbar>
       </AppBar>
 
-      {/* 1. Hero */}
       <DonorHero
         username={user?.username}
         onLearnMore={scrollToAbout}
         onGetStarted={scrollToDashboard}
       />
 
-      {/* 2. About — first content section */}
       <DonorAboutSection role="DONOR" onGetStarted={scrollToDashboard} />
 
       <Divider />
 
-      {/* 3. Events / dashboard below about */}
       <Box
         id="dashboard"
         component="section"
@@ -123,6 +163,21 @@ function DonorHomePage() {
         }}
       >
         <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
+          <Box sx={{ mb: 3 }}>
+            <RewardsSummaryCard
+              summary={summary}
+              loading={rewardsLoading}
+              onOpenCertificate={() => setCertOpen(true)}
+              onScrollToRewards={scrollToRewards}
+            />
+          </Box>
+
+          {poster?.unlocked && (
+            <Box sx={{ mb: 3 }}>
+              <PlatinumPosterCard poster={poster} loading={posterLoading} />
+            </Box>
+          )}
+
           <Box sx={{ mb: 4, textAlign: { xs: 'left', md: 'center' } }}>
             <Typography variant="overline" color="primary" sx={{ letterSpacing: 2, fontWeight: 700 }}>
               Your Workspace
@@ -131,7 +186,7 @@ function DonorHomePage() {
               Register & Manage Food Events
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 560, mx: { md: 'auto' } }}>
-              Create a new surplus food listing or review and edit the events you have already shared.
+              Earn +1 reward coin per event created, and +5 when a listing is fully claimed.
             </Typography>
           </Box>
 
@@ -184,6 +239,42 @@ function DonorHomePage() {
         </Container>
       </Box>
 
+      <Box id="rewards" component="section" sx={{ py: { xs: 5, md: 7 }, bgcolor: 'background.paper' }}>
+        <Container maxWidth="lg">
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
+            <EmojiEventsIcon color="primary" />
+            <Box>
+              <Typography variant="h4" fontWeight={800}>
+                Rewards & Rankings
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Bronze (50) · Silver (100) · Gold (150) · Platinum (151+)
+              </Typography>
+            </Box>
+          </Stack>
+
+          {summary?.recent_transactions?.length > 0 && (
+            <Paper elevation={0} sx={{ p: 2.5, mb: 3, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}>
+              <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+                Recent Reward Activity
+              </Typography>
+              <Stack spacing={1}>
+                {summary.recent_transactions.slice(0, 5).map((tx) => (
+                  <Stack key={tx.id} direction="row" justifyContent="space-between">
+                    <Typography variant="body2">{tx.note || tx.reason}</Typography>
+                    <Typography variant="body2" fontWeight={700} color="primary.main">
+                      +{tx.points}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            </Paper>
+          )}
+
+          <MonthlyLeaderboard leaderboard={leaderboard} loading={leaderboardLoading} />
+        </Container>
+      </Box>
+
       <Box
         component="footer"
         sx={{
@@ -197,6 +288,12 @@ function DonorHomePage() {
           © {new Date().getFullYear()} Liberate — Connecting donors with receivers to reduce food waste.
         </Typography>
       </Box>
+
+      <CertificateDialog
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        exportMode={Boolean(summary?.certificate_exportable)}
+      />
     </Box>
   )
 }

@@ -11,15 +11,18 @@ class MeView(APIView):
 
     def get(self, request):
         user = request.user
-        return Response(
-            {
-                'id': user.id,
-                'username': user.username,
-                'role': user.role,
-                'email': user.email,
-                'phone': user.phone,
-            }
-        )
+        from rewards.services import get_badge_for_points
+
+        payload = {
+            'id': user.id,
+            'username': user.username,
+            'role': user.role,
+            'email': user.email,
+            'phone': user.phone,
+            'reward_points': user.reward_points,
+            'badge': get_badge_for_points(user.reward_points) if user.role == 'DONOR' else None,
+        }
+        return Response(payload)
 
 
 class RegisterView(APIView):

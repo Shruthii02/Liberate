@@ -148,6 +148,11 @@ class FoodListingRespondView(APIView):
                 listing.update_status_from_remaining()
                 listing.save(update_fields=['remaining_quantity', 'status', 'updated_at'])
 
+                if listing.status == 'CLAIMED':
+                    from rewards.services import award_supply_completed
+
+                    award_supply_completed(listing.donor, listing)
+
             claim = FoodClaim.objects.create(
                 food_listing=listing,
                 receiver=request.user,

@@ -89,7 +89,12 @@ class FoodListingSerializer(serializers.ModelSerializer):
         validated_data['donor'] = self.context['request'].user
         validated_data.setdefault('status', 'AVAILABLE')
         validated_data['remaining_quantity'] = validated_data['quantity']
-        return FoodListing.objects.create(**validated_data)
+        listing = FoodListing.objects.create(**validated_data)
+
+        from rewards.services import award_event_created
+
+        award_event_created(self.context['request'].user, listing)
+        return listing
 
     def update(self, instance, validated_data):
         location_data = validated_data.pop('location', None)
