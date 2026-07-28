@@ -1,8 +1,9 @@
 import Grid from '@mui/material/Grid2'
 import { Box, Paper, Typography } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import EventIcon from '@mui/icons-material/Event'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
-import BlockIcon from '@mui/icons-material/Block'
+import RestaurantIcon from '@mui/icons-material/Restaurant'
 import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import dayjs from 'dayjs'
 
@@ -29,7 +30,7 @@ function StatCard({ icon, label, value, color }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          bgcolor: `${color}.50`,
+          bgcolor: (theme) => alpha(theme.palette[color]?.main || theme.palette.primary.main, 0.12),
           color: `${color}.main`,
         }}
       >
@@ -47,49 +48,32 @@ function StatCard({ icon, label, value, color }) {
   )
 }
 
-function DonorStats({ listings }) {
-  const total = listings.length
-  const available = listings.filter((l) => l.status === 'AVAILABLE').length
-  const notAvailable = listings.filter((l) => l.status === 'CANCELLED').length
-  const expiringSoon = listings.filter((l) => {
-    if (l.status !== 'AVAILABLE') return false
-    const hoursLeft = dayjs(l.expires_at).diff(dayjs(), 'hour')
+function DonorStats({ listings: events }) {
+  const total = events.length
+  const available = events.filter((e) => e.status === 'AVAILABLE').length
+  const foodItems = events.reduce(
+    (sum, e) => sum + (e.food_items?.length || e.food_items_count || 0),
+    0
+  )
+  const expiringSoon = events.filter((e) => {
+    if (e.status !== 'AVAILABLE') return false
+    const hoursLeft = dayjs(e.expires_at).diff(dayjs(), 'hour')
     return hoursLeft >= 0 && hoursLeft <= 24
   }).length
 
   return (
     <Grid container spacing={2} sx={{ mb: 4 }}>
       <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-        <StatCard
-          icon={<EventIcon />}
-          label="Total Events"
-          value={total}
-          color="primary"
-        />
+        <StatCard icon={<EventIcon />} label="Total Events" value={total} color="primary" />
       </Grid>
       <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-        <StatCard
-          icon={<CheckCircleOutlineIcon />}
-          label="Available"
-          value={available}
-          color="success"
-        />
+        <StatCard icon={<CheckCircleOutlineIcon />} label="Available" value={available} color="success" />
       </Grid>
       <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-        <StatCard
-          icon={<BlockIcon />}
-          label="Not Available"
-          value={notAvailable}
-          color="warning"
-        />
+        <StatCard icon={<RestaurantIcon />} label="Food Items" value={foodItems} color="warning" />
       </Grid>
       <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-        <StatCard
-          icon={<AccessTimeIcon />}
-          label="Expiring in 24h"
-          value={expiringSoon}
-          color="info"
-        />
+        <StatCard icon={<AccessTimeIcon />} label="Expiring in 24h" value={expiringSoon} color="info" />
       </Grid>
     </Grid>
   )

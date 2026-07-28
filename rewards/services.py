@@ -51,8 +51,8 @@ def _generate_certificate_code(user_id):
 
 
 @transaction.atomic
-def award_points(user, points, reason, food_listing=None, note=''):
-    """Award points once per (user, reason, listing). Returns transaction or None if already awarded."""
+def award_points(user, points, reason, food_listing=None, food_event=None, note=''):
+    """Award points once per (user, reason, listing/event). Returns transaction or None if already awarded."""
     if user.role != 'DONOR':
         return None
 
@@ -62,11 +62,18 @@ def award_points(user, points, reason, food_listing=None, note=''):
         ).exists():
             return None
 
+    if food_event is not None:
+        if RewardTransaction.objects.filter(
+            user=user, reason=reason, food_event=food_event
+        ).exists():
+            return None
+
     tx = RewardTransaction.objects.create(
         user=user,
         points=points,
         reason=reason,
         food_listing=food_listing,
+        food_event=food_event,
         note=note,
     )
     user.reward_points = User.objects.select_for_update().get(pk=user.pk).reward_points + points
@@ -78,13 +85,13 @@ def award_points(user, points, reason, food_listing=None, note=''):
     return tx
 
 
-def award_event_created(user, food_listing):
+def award_event_created(user, food_event):
     return award_points(
         user,
         POINTS_EVENT_CREATED,
         'EVENT_CREATED',
-        food_listing=food_listing,
-        note=f'Created event: {food_listing.food_name}',
+        food_event=food_event,
+        note=f'Created event: {food_event.organization_event_name}',
     )
 
 

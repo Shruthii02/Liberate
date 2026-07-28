@@ -5,6 +5,54 @@ from django.utils import timezone
 from location.models import Location
 
 
+class FoodEvent(models.Model):
+    STATUS_CHOICES = (
+        ('AVAILABLE', 'Available'),
+        ('CANCELLED', 'Cancelled'),
+        ('EXPIRED', 'Expired'),
+    )
+
+    donor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='food_events',
+    )
+    location = models.ForeignKey(
+        Location,
+        on_delete=models.CASCADE,
+        related_name='food_events',
+    )
+    organization_event_name = models.CharField(max_length=200)
+    expiry_hours = models.PositiveIntegerField()
+    expires_at = models.DateTimeField()
+    other_details = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='AVAILABLE',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.expires_at = timezone.now() + timezone.timedelta(hours=self.expiry_hours)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.organization_event_name
+
+    @property
+    def available_items_count(self):
+        return self.food_items.filter(
+            status__in=('AVAILABLE', 'PARTIALLY_CLAIMED'),
+            remaining_quantity__gt=0,
+        ).count()
+
+
 class FoodListing(models.Model):
     QUANTITY_UNIT_CHOICES = (
         ('PLATES', 'Plates'),
@@ -23,6 +71,13 @@ class FoodListing(models.Model):
         ('CANCELLED', 'Cancelled'),
     )
 
+    event = models.ForeignKey(
+        FoodEvent,
+        on_delete=models.CASCADE,
+        related_name='food_items',
+        null=True,
+        blank=True,
+    )
     donor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -32,14 +87,16 @@ class FoodListing(models.Model):
         Location,
         on_delete=models.CASCADE,
         related_name='food_listings',
+        null=True,
+        blank=True,
     )
-    organization_event_name = models.CharField(max_length=200)
+    organization_event_name = models.CharField(max_length=200, blank=True, default='')
     food_name = models.CharField(max_length=200)
     quantity = models.PositiveIntegerField()
     remaining_quantity = models.IntegerField(default=0)
     quantity_unit = models.CharField(max_length=20, choices=QUANTITY_UNIT_CHOICES)
-    expiry_hours = models.PositiveIntegerField()
-    expires_at = models.DateTimeField()
+    expiry_hours = models.PositiveIntegerField(default=1)
+    expires_at = models.DateTimeField(null=True, blank=True)
     other_details = models.TextField(blank=True)
     status = models.CharField(
         max_length=20,
@@ -50,10 +107,17 @@ class FoodListing(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
+        if self.event_id:
+            self.donor = self.event.donor
+            self.location = self.event.location
+            self.organization_event_name = self.event.organization_event_name
+            self.expiry_hours = self.event.expiry_hours
+            self.expires_at = self.event.expires_at
         if self._state.adding:
             if self.remaining_quantity is None or self.remaining_quantity == 0:
                 self.remaining_quantity = self.quantity
-            self.expires_at = timezone.now() + timezone.timedelta(hours=self.expiry_hours)
+            if not self.expires_at and self.expiry_hours:
+                self.expires_at = timezone.now() + timezone.timedelta(hours=self.expiry_hours)
         super().save(*args, **kwargs)
 
     def update_status_from_remaining(self):

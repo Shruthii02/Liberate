@@ -2,13 +2,13 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import api from '../api/authApi'
 
 const persistUser = (user) => {
-  localStorage.setItem('username', user.username)
-  localStorage.setItem('userRole', user.role)
+  sessionStorage.setItem('username', user.username)
+  sessionStorage.setItem('userRole', user.role)
 }
 
 const clearPersistedUser = () => {
-  localStorage.removeItem('username')
-  localStorage.removeItem('userRole')
+  sessionStorage.removeItem('username')
+  sessionStorage.removeItem('userRole')
 }
 
 export const fetchCurrentUser = createAsyncThunk(
@@ -29,8 +29,8 @@ export const loginUser = createAsyncThunk(
   async ({ username, password }, { rejectWithValue }) => {
     try {
       const { data } = await api.post('/auth/login/', { username, password })
-      localStorage.setItem('accessToken', data.access)
-      localStorage.setItem('refreshToken', data.refresh)
+      sessionStorage.setItem('accessToken', data.access)
+      sessionStorage.setItem('refreshToken', data.refresh)
 
       const { data: user } = await api.get('/auth/me/')
       persistUser(user)
@@ -66,22 +66,22 @@ export const registerUser = createAsyncThunk(
 )
 
 export const logoutUser = createAsyncThunk('auth/logout', async () => {
-  localStorage.removeItem('accessToken')
-  localStorage.removeItem('refreshToken')
+  sessionStorage.removeItem('accessToken')
+  sessionStorage.removeItem('refreshToken')
   clearPersistedUser()
 })
 
-const storedUsername = localStorage.getItem('username')
-const storedRole = localStorage.getItem('userRole')
+const storedUsername = sessionStorage.getItem('username')
+const storedRole = sessionStorage.getItem('userRole')
 
 const initialState = {
-  user: localStorage.getItem('accessToken')
+  user: sessionStorage.getItem('accessToken')
     ? {
         username: storedUsername || null,
         role: storedRole || null,
       }
     : null,
-  isAuthenticated: Boolean(localStorage.getItem('accessToken')),
+  isAuthenticated: Boolean(sessionStorage.getItem('accessToken')),
   loading: false,
   error: null,
   successMessage: null,

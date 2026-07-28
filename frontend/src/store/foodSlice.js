@@ -4,6 +4,7 @@ import api from '../api/authApi'
 const formatApiError = (error, fallback) => {
   const data = error.response?.data
   if (typeof data === 'object' && data !== null) {
+    if (data.detail) return data.detail
     const messages = Object.entries(data).map(
       ([field, errors]) => `${field}: ${Array.isArray(errors) ? errors.join(', ') : errors}`
     )
@@ -12,26 +13,50 @@ const formatApiError = (error, fallback) => {
   return fallback
 }
 
-export const fetchMyListings = createAsyncThunk(
-  'food/fetchMyListings',
+export const fetchMyEvents = createAsyncThunk(
+  'food/fetchMyEvents',
   async (_, { rejectWithValue }) => {
     try {
-      const { data } = await api.get('/food/listings/mine/')
+      const { data } = await api.get('/food/events/mine/')
       return data
     } catch (error) {
-      return rejectWithValue(formatApiError(error, 'Failed to load your listings.'))
+      return rejectWithValue(formatApiError(error, 'Failed to load your events.'))
     }
   }
 )
 
-export const createListing = createAsyncThunk(
-  'food/createListing',
-  async (listingData, { rejectWithValue }) => {
+export const createEvent = createAsyncThunk(
+  'food/createEvent',
+  async (eventData, { rejectWithValue }) => {
     try {
-      const { data } = await api.post('/food/listings/', listingData)
+      const { data } = await api.post('/food/events/', eventData)
       return data
     } catch (error) {
-      return rejectWithValue(formatApiError(error, 'Failed to create listing.'))
+      return rejectWithValue(formatApiError(error, 'Failed to create event.'))
+    }
+  }
+)
+
+export const updateEvent = createAsyncThunk(
+  'food/updateEvent',
+  async ({ id, eventData }, { rejectWithValue }) => {
+    try {
+      const { data } = await api.patch(`/food/events/${id}/`, eventData)
+      return data
+    } catch (error) {
+      return rejectWithValue(formatApiError(error, 'Failed to update event.'))
+    }
+  }
+)
+
+export const addFoodItem = createAsyncThunk(
+  'food/addFoodItem',
+  async ({ eventId, itemData }, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post(`/food/events/${eventId}/items/`, itemData)
+      return { eventId, item: data }
+    } catch (error) {
+      return rejectWithValue(formatApiError(error, 'Failed to add food item.'))
     }
   }
 )
@@ -43,14 +68,19 @@ export const updateListing = createAsyncThunk(
       const { data } = await api.patch(`/food/listings/${id}/`, listingData)
       return data
     } catch (error) {
-      return rejectWithValue(formatApiError(error, 'Failed to update listing.'))
+      return rejectWithValue(formatApiError(error, 'Failed to update food item.'))
     }
   }
 )
 
+// Legacy aliases used by older components
+export const fetchMyListings = fetchMyEvents
+export const createListing = createEvent
+
 const foodSlice = createSlice({
   name: 'food',
   initialState: {
+    events: [],
     listings: [],
     loading: false,
     creating: false,
@@ -66,30 +96,66 @@ const foodSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchMyListings.pending, (state) => {
+      .addCase(fetchMyEvents.pending, (state) => {
         state.loading = true
         state.error = null
       })
-      .addCase(fetchMyListings.fulfilled, (state, action) => {
+      .addCase(fetchMyEvents.fulfilled, (state, action) => {
         state.loading = false
+        state.events = action.payload
         state.listings = action.payload
       })
-      .addCase(fetchMyListings.rejected, (state, action) => {
+      .addCase(fetchMyEvents.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
       })
-      .addCase(createListing.pending, (state) => {
+      .addCase(createEvent.pending, (state) => {
         state.creating = true
         state.error = null
         state.successMessage = null
       })
-      .addCase(createListing.fulfilled, (state, action) => {
+      .addCase(createEvent.fulfilled, (state, action) => {
         state.creating = false
-        state.successMessage = 'Food listing created successfully. +1 reward coin earned!'
-        state.listings = [action.payload, ...state.listings]
+        const count = action.payload.food_items?.length || 0
+        state.successMessage = `Event created with ${count} food item(s). +1 reward coin earned!`
+        state.events = [action.payload, ...state.events]
+        state.listings = state.events
       })
-      .addCase(createListing.rejected, (state, action) => {
+      .addCase(createEvent.rejected, (state, action) => {
         state.creating = false
+        state.error = action.payload
+      })
+      .addCase(updateEvent.pending, (state) => {
+        state.updating = true
+        state.error = null
+        state.successMessage = null
+      })
+      .addCase(updateEvent.fulfilled, (state, action) => {
+        state.updating = false
+        state.successMessage = 'Event updated successfully.'
+        state.events = state.events.map((event) =>
+          event.id === action.payload.id ? action.payload : event
+        )
+        state.listings = state.events
+      })
+      .addCase(updateEvent.rejected, (state, action) => {
+        state.updating = false
+        state.error = action.payload
+      })
+      .addCase(addFoodItem.fulfilled, (state, action) => {
+        state.successMessage = 'Food item added to event.'
+        const { eventId, item } = action.payload
+        state.events = state.events.map((event) => {
+          if (event.id !== eventId) return event
+          return {
+            ...event,
+            food_items: [...(event.food_items || []), item],
+            food_items_count: (event.food_items_count || 0) + 1,
+          }
+        })
+        state.listings = state.events
+      })
+      .addCase(addFoodItem.rejected, (state, action) => {
         state.error = action.payload
       })
       .addCase(updateListing.pending, (state) => {
@@ -99,10 +165,18 @@ const foodSlice = createSlice({
       })
       .addCase(updateListing.fulfilled, (state, action) => {
         state.updating = false
-        state.successMessage = 'Listing updated successfully.'
-        state.listings = state.listings.map((listing) =>
-          listing.id === action.payload.id ? action.payload : listing
-        )
+        state.successMessage = 'Food item updated successfully.'
+        const updated = action.payload
+        state.events = state.events.map((event) => {
+          if (event.id !== updated.event_id) return event
+          return {
+            ...event,
+            food_items: (event.food_items || []).map((item) =>
+              item.id === updated.id ? { ...item, ...updated } : item
+            ),
+          }
+        })
+        state.listings = state.events
       })
       .addCase(updateListing.rejected, (state, action) => {
         state.updating = false

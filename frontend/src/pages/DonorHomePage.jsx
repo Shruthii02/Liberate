@@ -30,7 +30,7 @@ import MonthlyLeaderboard from '../components/rewards/MonthlyLeaderboard'
 import CertificateDialog from '../components/rewards/CertificateDialog'
 import PlatinumPosterCard from '../components/rewards/PlatinumPosterCard'
 import { logoutUser } from '../store/authSlice'
-import { clearFoodMessages, fetchMyListings } from '../store/foodSlice'
+import { clearFoodMessages, fetchMyEvents } from '../store/foodSlice'
 import {
   fetchLeaderboard,
   fetchMyRewards,
@@ -42,7 +42,7 @@ import { getBadgeMeta } from '../components/rewards/badgeUtils'
 function DonorHomePage() {
   const dispatch = useDispatch()
   const { user } = useSelector((state) => state.auth)
-  const { listings, loading, error, successMessage } = useSelector((state) => state.food)
+  const { events, listings, loading, error, successMessage } = useSelector((state) => state.food)
   const {
     summary,
     leaderboard,
@@ -55,7 +55,7 @@ function DonorHomePage() {
   const [certOpen, setCertOpen] = useState(false)
 
   useEffect(() => {
-    dispatch(fetchMyListings())
+    dispatch(fetchMyEvents())
     dispatch(fetchMyRewards())
     dispatch(fetchLeaderboard())
     dispatch(fetchPlatinumPoster())
@@ -91,7 +91,7 @@ function DonorHomePage() {
     dispatch(clearFoodMessages())
     setTab(value)
     if (value === 1) {
-      dispatch(fetchMyListings())
+      dispatch(fetchMyEvents())
     }
   }
 
@@ -190,7 +190,7 @@ function DonorHomePage() {
             </Typography>
           </Box>
 
-          <DonorStats listings={listings} />
+          <DonorStats listings={events.length ? events : listings} />
 
           {error && !loading && (
             <Alert severity="error" sx={{ mb: 3 }} onClose={() => dispatch(clearFoodMessages())}>
@@ -224,7 +224,7 @@ function DonorHomePage() {
               <Tab
                 icon={<ListAltIcon />}
                 iconPosition="start"
-                label={`My Events (${listings.length})`}
+                label={`My Events (${(events.length ? events : listings).length})`}
               />
             </Tabs>
 
@@ -232,7 +232,7 @@ function DonorHomePage() {
               {tab === 0 ? (
                 <FoodListingForm embedded />
               ) : (
-                <MyListingsTable listings={listings} loading={loading} embedded />
+                <MyListingsTable listings={events.length ? events : listings} loading={loading} embedded />
               )}
             </Box>
           </Paper>

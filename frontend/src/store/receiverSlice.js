@@ -17,7 +17,7 @@ export const fetchAvailableListings = createAsyncThunk(
   'receiver/fetchAvailableListings',
   async (_, { rejectWithValue }) => {
     try {
-      const { data } = await api.get('/food/listings/available/')
+      const { data } = await api.get('/food/events/available/')
       return data
     } catch (error) {
       return rejectWithValue(formatApiError(error, 'Failed to load available events.'))
@@ -116,12 +116,17 @@ const receiverSlice = createSlice({
       .addCase(respondToListing.fulfilled, (state, action) => {
         state.responding = false
         const { listingId, claim } = action.payload
-        state.availableListings = state.availableListings.filter((l) => l.id !== listingId)
+        state.availableListings = state.availableListings
+          .map((event) => ({
+            ...event,
+            food_items: (event.food_items || []).filter((item) => item.id !== listingId),
+          }))
+          .filter((event) => (event.food_items || []).length > 0)
         if (claim.response === 'ACCEPTED') {
           state.acceptedCount += 1
           state.successMessage = `Successfully accepted ${claim.accepted_quantity} units.`
         } else {
-          state.successMessage = 'Event rejected successfully.'
+          state.successMessage = 'Food item rejected successfully.'
         }
       })
       .addCase(respondToListing.rejected, (state, action) => {

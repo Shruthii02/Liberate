@@ -23,6 +23,13 @@ class RewardTransaction(models.Model):
         blank=True,
         related_name='reward_transactions',
     )
+    food_event = models.ForeignKey(
+        'food.FoodEvent',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reward_transactions',
+    )
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -32,6 +39,12 @@ class RewardTransaction(models.Model):
             models.UniqueConstraint(
                 fields=['user', 'reason', 'food_listing'],
                 name='unique_reward_per_listing_reason',
+                condition=models.Q(food_listing__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=['user', 'reason', 'food_event'],
+                name='unique_reward_per_event_reason',
+                condition=models.Q(food_event__isnull=False),
             ),
         ]
 
