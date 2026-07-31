@@ -9,6 +9,7 @@ urlpatterns = [
     path('api/food/', include('food.urls')),
     path('api/notifications/', include('notifications.urls')),
     path('api/rewards/', include('rewards.urls')),
+    path("api/chat/",include("chatbot.urls"),),
 ]
 
 if settings.DEBUG:
